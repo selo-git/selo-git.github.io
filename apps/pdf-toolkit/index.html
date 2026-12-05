@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Toolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📄</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: rgba(255, 255, 255, 0.78);
+    --card-solid: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #6366f1;
+    --accent-2: #8b5cf6;
+    --border: rgba(15, 23, 42, 0.08);
+    --danger: #dc2626;
+    --ring: rgba(99, 102, 241, 0.18);
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 12px 32px -8px rgba(15, 23, 42, .1);
+    --glow-a: rgba(99, 102, 241, .16);
+    --glow-b: rgba(56, 189, 248, .14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1020;
+      --card: rgba(23, 31, 54, 0.72);
+      --card-solid: #171f36;
+      --text: #e8ecf8;
+      --muted: #8b95b4;
+      --accent: #818cf8;
+      --accent-2: #a78bfa;
+      --border: rgba(148, 163, 184, 0.14);
+      --danger: #f87171;
+      --ring: rgba(129, 140, 248, 0.25);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 40px -12px rgba(0, 0, 0, .5);
+      --glow-a: rgba(99, 102, 241, .28);
+      --glow-b: rgba(34, 211, 238, .12);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background:
+      radial-gradient(600px 420px at 12% -6%, var(--glow-a), transparent 70%),
+      radial-gradient(720px 520px at 92% -2%, var(--glow-b), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 2.5rem 1rem;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 680px; }
+  h1 {
+    font-size: 1.7rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    display: inline-block;
+    margin-bottom: .35rem;
+  }
+  .sub { color: var(--muted); font-size: .9rem; line-height: 1.65; margin-bottom: 1.4rem; }
+  .sub a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .sub a:hover { text-decoration: underline; }
+  .tabs {
+    display: inline-flex;
+    gap: .25rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.1rem;
+    padding: .3rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--shadow);
+  }
+  .tabs button {
+    padding: .5rem 1rem;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: .87rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color .2s, background .2s, box-shadow .2s;
+  }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.active {
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    color: #fff;
+    box-shadow: 0 4px 14px -4px var(--accent);
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.6rem;
+    margin-bottom: 1rem;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--shadow);
+  }
+  section.tab { display: none; }
+  section.tab.active { display: block; animation: rise .3s ease; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .drop {
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 35%, var(--border));
+    border-radius: 16px;
+    padding: 2.2rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: .84rem;
+    line-height: 1.6;
+    transition: border-color .2s, background .2s, transform .15s;
+  }
+  .drop::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 40px;
+    margin: 0 auto .7rem;
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>') center / contain no-repeat;
+    mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>') center / contain no-repeat;
+  }
+  .drop.hover, .drop:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+  .drop.hover { transform: scale(1.01); }
+  .drop strong { color: var(--text); display: block; margin-bottom: .3rem; font-size: 1rem; font-weight: 700; }
+  input[type=file] { display: none; }
+  .file-list { margin-top: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    padding: .5rem .65rem;
+    background: var(--card-solid);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    animation: rise .25s ease;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .file-item:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: 0 4px 14px -6px var(--ring); }
+  .file-item img {
+    width: 40px;
+    height: auto;
+    max-height: 56px;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: white;
+  }
+  .file-meta { font-size: .84rem; flex: 1; min-width: 0; }
+  .file-meta .name { font-weight: 600; word-break: break-all; }
+  .file-meta .info { color: var(--muted); font-size: .78rem; }
+  .icon-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: .2rem .35rem;
+    border-radius: 8px;
+    transition: color .15s, background .15s;
+  }
+  .icon-btn:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .icon-btn.rm:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .settings { display: none; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.25rem; }
+  label { display: block; font-size: .76rem; font-weight: 700; letter-spacing: .02em; color: var(--muted); margin-bottom: .35rem; }
+  select, input[type=text], input[type=number] {
+    width: 100%;
+    padding: .6rem .75rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card-solid);
+    color: var(--text);
+    font-size: .95rem;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  select:focus, input[type=text]:focus, input[type=number]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--ring);
+  }
+  .full { grid-column: 1 / -1; }
+  .check, .radio {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .9rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--text);
+    margin: 0;
+    cursor: pointer;
+  }
+  .check input, .radio input { width: 1rem; height: 1rem; accent-color: var(--accent); }
+  .radio-group { display: flex; gap: 1.2rem; flex-wrap: wrap; padding: .3rem 0; }
+  .convert-btn {
+    width: 100%;
+    margin-top: 1.3rem;
+    padding: .85rem;
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: .01em;
+    cursor: pointer;
+    box-shadow: 0 10px 24px -10px var(--accent);
+    transition: transform .15s, filter .2s, box-shadow .2s;
+  }
+  .convert-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 14px 28px -10px var(--accent); }
+  .convert-btn:active:not(:disabled) { transform: none; }
+  .convert-btn:disabled { opacity: .55; cursor: not-allowed; }
+  .status { margin-top: .8rem; font-size: .9rem; text-align: center; min-height: 1.2em; color: var(--muted); }
+  .status.error { color: var(--danger); }
+  .status.ok { color: var(--accent); font-weight: 600; }
+  .hint { font-size: .78rem; font-weight: 400; letter-spacing: 0; color: var(--muted); margin-top: .35rem; line-height: 1.55; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PDF Toolkit</h1>
+  <p class="sub">PDFの画像化・画像からのPDF作成・結合・分割・テキスト抽出。処理はすべてブラウザ内で完結し、ファイルはどこにも送信されません。
+    <a href="https://github.com/selo-git/pdf-toolkit" target="_blank" rel="noopener">GitHub</a></p>
+
+  <nav class="tabs">
+    <button data-tab="toimg" class="active">画像へ変換</button>
+    <button data-tab="topdf">画像 → PDF</button>
+    <button data-tab="ops">PDF結合・分割</button>
+    <button data-tab="text">テキスト抽出</button>
+  </nav>
+
+  <!-- ================= PDF → 画像 ================= -->
+  <section class="tab active" id="tab-toimg">
+    <div class="card">
+      <div class="drop" id="toimg-drop">
+        <strong>PDFをドロップ or クリックして選択（複数可）</strong>
+        Web版はPDFのみ対応
+      </div>
+      <input type="file" id="toimg-input" multiple accept=".pdf">
+      <div class="file-list" id="toimg-list"></div>
+
+      <div class="settings" id="toimg-settings">
+        <div class="options">
+          <div class="full">
+            <label>サイズ指定</label>
+            <div class="radio-group">
+              <label class="radio"><input type="radio" name="size_mode" value="dpi" checked> DPIで指定</label>
+              <label class="radio"><input type="radio" name="size_mode" value="px"> 長辺ピクセルで指定</label>
+            </div>
+          </div>
+          <div id="dpi-box">
+            <label for="dpi">解像度 (DPI)</label>
+            <select id="dpi">
+              <option value="150">150 — 画面表示用</option>
+              <option value="300" selected>300 — 印刷標準</option>
+              <option value="600">600 — 高品質印刷</option>
+              <option value="1200">1200 — 最高画質</option>
+            </select>
+          </div>
+          <div id="px-box" style="display:none;">
+            <label for="px">長辺サイズ (px)</label>
+            <input type="number" id="px" value="2000" min="16" max="20000" step="100">
+          </div>
+          <div>
+            <label for="fmt">出力形式</label>
+            <select id="fmt">
+              <option value="png" selected>PNG（無劣化）</option>
+              <option value="jpg">JPG（軽量）</option>
+              <option value="webp">WebP（Web向け・軽量）</option>
+            </select>
+          </div>
+          <div>
+            <label for="color">カラー</label>
+            <select id="color">
+              <option value="color" selected>カラー</option>
+              <option value="gray">グレースケール</option>
+              <option value="mono">白黒2値（スキャン向け）</option>
+            </select>
+          </div>
+          <div>
+            <label for="toimg-pages">ページ指定（任意）</label>
+            <input type="text" id="toimg-pages" placeholder="例: 1-3,5（空欄で全ページ）">
+          </div>
+          <div class="full">
+            <label class="check">
+              <input type="checkbox" id="trim">
+              余白を自動トリミング
+            </label>
+          </div>
+          <div class="full">
+            <label class="check">
+              <input type="checkbox" id="transparent">
+              背景を透過（PNG / WebPのみ・白黒2値とは併用不可）
+            </label>
+            <div class="hint">複数ファイルには同じページ指定が適用されます。出力が2枚以上ならZIPでダウンロードされます</div>
+          </div>
+        </div>
+        <button class="convert-btn" id="toimg-btn">変換してダウンロード</button>
+      </div>
+      <div class="status" id="toimg-status"></div>
+    </div>
+  </section>
+
+  <!-- ================= 画像 → PDF ================= -->
+  <section class="tab" id="tab-topdf">
+    <div class="card">
+      <div class="drop" id="topdf-drop">
+        <strong>画像をドロップ or クリックして選択（複数可）</strong>
+        対応形式: png, jpg, webp, bmp, gif — 並び順がPDFのページ順になります
+      </div>
+      <input type="file" id="topdf-input" multiple accept=".png,.jpg,.jpeg,.webp,.bmp,.gif">
+      <div class="file-list" id="topdf-list"></div>
+
+      <div class="settings" id="topdf-settings">
+        <div class="options">
+          <div class="full">
+            <label for="page-size">ページサイズ</label>
+            <select id="page-size">
+              <option value="auto" selected>画像サイズのまま</option>
+              <option value="a4">A4縦に収める（中央配置）</option>
+            </select>
+            <div class="hint">↑↓ボタンでページ順を入れ替えられます</div>
+          </div>
+        </div>
+        <button class="convert-btn" id="topdf-btn">PDFを作成してダウンロード</button>
+      </div>
+      <div class="status" id="topdf-status"></div>
+    </div>
+  </section>
+
+  <!-- ================= PDF結合・分割 ================= -->
+  <section class="tab" id="tab-ops">
+    <div class="card">
+      <div class="drop" id="ops-drop">
+        <strong>PDFをドロップ or クリックして選択（複数可）</strong>
+        Web版はPDFのみ対応
+      </div>
+      <input type="file" id="ops-input" multiple accept=".pdf">
+      <div class="file-list" id="ops-list"></div>
+
+      <div class="settings" id="ops-settings">
+        <div class="options">
+          <div class="full">
+            <label>操作</label>
+            <div class="radio-group">
+              <label class="radio"><input type="radio" name="ops_mode" value="merge" checked> 結合（1つのPDFに）</label>
+              <label class="radio"><input type="radio" name="ops_mode" value="extract"> ページ抽出</label>
+              <label class="radio"><input type="radio" name="ops_mode" value="split"> 1ページずつ分割</label>
+            </div>
+          </div>
+          <div class="full" id="ops-pages-box" style="display:none;">
+            <label for="ops-pages">抽出するページ</label>
+            <input type="text" id="ops-pages" placeholder="例: 1-3,5 / 10-999（10ページ目以降）">
+          </div>
+          <div class="full">
+            <div class="hint" id="ops-hint">結合: ↑↓ボタンで並べた順に1つのPDFへまとめます</div>
+          </div>
+        </div>
+        <button class="convert-btn" id="ops-btn">実行してダウンロード</button>
+      </div>
+      <div class="status" id="ops-status"></div>
+    </div>
+  </section>
+
+  <!-- ================= テキスト抽出 ================= -->
+  <section class="tab" id="tab-text">
+    <div class="card">
+      <div class="drop" id="text-drop">
+        <strong>PDFをドロップ or クリックして選択（複数可）</strong>
+        Web版はPDFのみ・テキスト(.txt)出力のみ対応
+      </div>
+      <input type="file" id="text-input" multiple accept=".pdf">
+      <div class="file-list" id="text-list"></div>
+
+      <div class="settings" id="text-settings">
+        <div class="options">
+          <div class="full">
+            <label for="text-pages">ページ指定（任意）</label>
+            <input type="text" id="text-pages" placeholder="例: 1-3,5（空欄で全ページ）">
+            <div class="hint">スキャンPDF（文字が画像のもの）からは抽出できません</div>
+          </div>
+        </div>
+        <button class="convert-btn" id="text-btn">抽出してダウンロード</button>
+      </div>
+      <div class="status" id="text-status"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const A4_W = 595.276, A4_H = 841.89;
+
+// ---------------- タブ切り替え ----------------
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('section.tab').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ---------------- 共通: アップローダー ----------------
+function createUploader({ prefix, pdfPreview, reorder }) {
+  const drop = document.getElementById(prefix + '-drop');
+  const input = document.getElementById(prefix + '-input');
+  const listEl = document.getElementById(prefix + '-list');
+  const settings = document.getElementById(prefix + '-settings');
+  const statusEl = document.getElementById(prefix + '-status');
+  let entries = [];
+
+  drop.addEventListener('click', () => input.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('hover'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('hover'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    drop.classList.remove('hover');
+    addFiles(e.dataTransfer.files);
+  });
+  input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
+
+  function addFiles(files) {
+    for (const file of files) {
+      if (entries.some(e => e.file.name === file.name && e.file.size === file.size)) continue;
+      const entry = { file, info: null, thumbUrl: null };
+      entries.push(entry);
+      if (pdfPreview) {
+        loadPreview(entry);
+      } else {
+        entry.thumbUrl = URL.createObjectURL(file);
+        entry.info = (file.size / 1024).toFixed(0) + ' KB';
+      }
+    }
+    render();
+  }
+
+  async function loadPreview(entry) {
+    try {
+      const pdf = await loadPdfDoc(entry.file);
+      entry.info = pdf.numPages + ' ページ';
+      const page = await pdf.getPage(1);
+      const vp1 = page.getViewport({ scale: 1 });
+      const canvas = await renderPageToCanvas(page, 80 / vp1.width, false);
+      entry.thumbUrl = canvas.toDataURL('image/png');
+      pdf.destroy();
+      render();
+    } catch (err) {
+      remove(entry);
+      setStatus(statusEl, `${entry.file.name}: 開けませんでした（${err.message}）`, 'error');
+    }
+  }
+
+  function remove(entry) {
+    if (entry.thumbUrl && entry.thumbUrl.startsWith('blob:')) URL.revokeObjectURL(entry.thumbUrl);
+    entries = entries.filter(e => e !== entry);
+    render();
+  }
+
+  function move(entry, delta) {
+    const i = entries.indexOf(entry);
+    const j = i + delta;
+    if (j < 0 || j >= entries.length) return;
+    [entries[i], entries[j]] = [entries[j], entries[i]];
+    render();
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    for (const entry of entries) {
+      const item = document.createElement('div');
+      item.className = 'file-item';
+
+      const img = document.createElement('img');
+      if (entry.thumbUrl) img.src = entry.thumbUrl;
+      img.alt = '';
+
+      const meta = document.createElement('div');
+      meta.className = 'file-meta';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = entry.file.name;
+      const info = document.createElement('div');
+      info.className = 'info';
+      info.textContent = entry.info || '読み込み中…';
+      meta.append(name, info);
+      item.append(img, meta);
+
+      if (reorder) {
+        item.append(iconBtn('↑', '上へ', () => move(entry, -1)));
+        item.append(iconBtn('↓', '下へ', () => move(entry, 1)));
+      }
+      item.append(iconBtn('✕', '削除', () => remove(entry), 'rm'));
+      listEl.appendChild(item);
+    }
+    settings.style.display = entries.length ? 'block' : 'none';
+  }
+
+  function iconBtn(text, title, onClick, extra = '') {
+    const b = document.createElement('button');
+    b.className = 'icon-btn ' + extra;
+    b.textContent = text;
+    b.title = title;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  return { get entries() { return entries; }, statusEl };
+}
+
+function setStatus(el, msg, cls = '') {
+  el.textContent = msg;
+  el.className = 'status ' + cls;
+}
+
+// ---------------- 共通ヘルパー ----------------
+async function loadPdfDoc(file) {
+  const buf = await file.arrayBuffer();
+  return pdfjsLib.getDocument({ data: buf }).promise;
+}
+
+function parsePageRange(spec, pageCount) {
+  spec = (spec || '').trim();
+  if (!spec) return Array.from({ length: pageCount }, (_, i) => i + 1);
+  const result = new Set();
+  for (const part of spec.split(',')) {
+    const p = part.trim();
+    if (!p) continue;
+    const m = p.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) return [];
+    const start = parseInt(m[1], 10);
+    const end = m[2] ? parseInt(m[2], 10) : start;
+    for (let n = start; n <= end; n++) result.add(n);
+  }
+  return [...result].filter(n => n >= 1 && n <= pageCount).sort((a, b) => a - b);
+}
+
+async function renderPageToCanvas(page, scale, transparent) {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
+  const ctx = canvas.getContext('2d');
+  await page.render({
+    canvasContext: ctx,
+    viewport,
+    background: transparent ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,1)',
+  }).promise;
+  return canvas;
+}
+
+function applyColorMode(canvas, color) {
+  if (color === 'color') return;
+  const ctx = canvas.getContext('2d');
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    let g = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    if (color === 'mono') g = g > 128 ? 255 : 0;
+    px[i] = px[i + 1] = px[i + 2] = g;
+  }
+  ctx.putImageData(data, 0, 0);
+}
+
+function trimCanvas(canvas, transparent, padding) {
+  const ctx = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const px = ctx.getImageData(0, 0, width, height).data;
+  const tol = 12;
+  // 透過は不透明ピクセル、それ以外は左上隅の色と異なるピクセルを内容とみなす
+  const bg = [px[0], px[1], px[2]];
+  const isContent = transparent
+    ? i => px[i + 3] > tol
+    : i => Math.abs(px[i] - bg[0]) > tol || Math.abs(px[i + 1] - bg[1]) > tol || Math.abs(px[i + 2] - bg[2]) > tol;
+  let minX = width, minY = height, maxX = -1, maxY = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (isContent((y * width + x) * 4)) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return canvas;  // 内容なし
+  const left = Math.max(minX - padding, 0);
+  const top = Math.max(minY - padding, 0);
+  const w = Math.min(maxX + padding, width - 1) - left + 1;
+  const h = Math.min(maxY + padding, height - 1) - top + 1;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  out.getContext('2d').drawImage(canvas, left, top, w, h, 0, 0, w, h);
+  return out;
+}
+
+function canvasToBlob(canvas, mime, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (!blob) return reject(new Error('画像の生成に失敗しました'));
+      if (blob.type !== mime) return reject(new Error(`このブラウザは${mime}の出力に対応していません`));
+      resolve(blob);
+    }, mime, quality);
+  });
+}
+
+// PNGにpHYsチャンク（DPI情報）を挿入する
+const CRC_TABLE = (() => {
+  const t = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = -1;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ -1) >>> 0;
+}
+function pngWithDpi(bytes, dpi) {
+  const ppm = Math.round(dpi * 10000 / 254);
+  const chunk = new Uint8Array(21);
+  const dv = new DataView(chunk.buffer);
+  dv.setUint32(0, 9);
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4); // 'pHYs'
+  dv.setUint32(8, ppm);
+  dv.setUint32(12, ppm);
+  chunk[16] = 1; // 単位: メートル
+  dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+  let off = 8;
+  while (off < bytes.length) {
+    const len = new DataView(bytes.buffer, bytes.byteOffset + off, 4).getUint32(0);
+    const type = String.fromCharCode(...bytes.subarray(off + 4, off + 8));
+    if (type === 'IDAT') break;
+    off += 12 + len;
+  }
+  const out = new Uint8Array(bytes.length + 21);
+  out.set(bytes.subarray(0, off));
+  out.set(chunk, off);
+  out.set(bytes.subarray(off), off + 21);
+  return out;
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// 1件ならそのまま、複数ならZIPでダウンロード
+function deliver(items, zipName) {
+  if (items.length === 1) {
+    downloadBlob(items[0].blob, items[0].name);
+    return;
+  }
+  const entriesObj = {};
+  const seen = new Set();
+  const promises = items.map(async item => {
+    let name = item.name;
+    while (seen.has(name)) name = name.replace(/(\.[^.]+)$/, '_$1');
+    seen.add(name);
+    entriesObj[name] = new Uint8Array(await item.blob.arrayBuffer());
+  });
+  return Promise.all(promises).then(() => {
+    const zipped = fflate.zipSync(entriesObj);
+    downloadBlob(new Blob([zipped], { type: 'application/zip' }), zipName);
+  });
+}
+
+function stem(filename) {
+  return filename.replace(/\.[^.]+$/, '');
+}
+
+async function runTask(btn, statusEl, fn) {
+  btn.disabled = true;
+  setStatus(statusEl, '処理中…（内容によっては時間がかかります）');
+  try {
+    await fn();
+    setStatus(statusEl, '完了！ダウンロードが開始されました', 'ok');
+  } catch (err) {
+    setStatus(statusEl, err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------------- タブ1: PDF → 画像 ----------------
+const toimg = createUploader({ prefix: 'toimg', pdfPreview: true, reorder: false });
+
+const fmtSel = document.getElementById('fmt');
+const colorSel = document.getElementById('color');
+const transparentCheck = document.getElementById('transparent');
+
+function updateTransparentState() {
+  const disabled = fmtSel.value === 'jpg' || colorSel.value === 'mono';
+  transparentCheck.disabled = disabled;
+  if (disabled) transparentCheck.checked = false;
+}
+fmtSel.addEventListener('change', updateTransparentState);
+colorSel.addEventListener('change', updateTransparentState);
+
+document.querySelectorAll('input[name=size_mode]').forEach(r => {
+  r.addEventListener('change', () => {
+    const px = document.querySelector('input[name=size_mode]:checked').value === 'px';
+    document.getElementById('dpi-box').style.display = px ? 'none' : 'block';
+    document.getElementById('px-box').style.display = px ? 'block' : 'none';
+  });
+});
+
+const MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+
+document.getElementById('toimg-btn').addEventListener('click', () => {
+  if (!toimg.entries.length) return;
+  runTask(document.getElementById('toimg-btn'), toimg.statusEl, async () => {
+    const fmt = fmtSel.value;
+    const color = colorSel.value;
+    const transparent = transparentCheck.checked;
+    const doTrim = document.getElementById('trim').checked;
+    const sizeMode = document.querySelector('input[name=size_mode]:checked').value;
+    const dpi = parseInt(document.getElementById('dpi').value, 10);
+    const pxTarget = parseInt(document.getElementById('px').value, 10) || 2000;
+    const pagesSpec = document.getElementById('toimg-pages').value;
+    const tag = sizeMode === 'dpi' ? `${dpi}dpi` : `${pxTarget}px`;
+
+    const items = [];
+    for (const entry of toimg.entries) {
+      const pdf = await loadPdfDoc(entry.file);
+      const nums = parsePageRange(pagesSpec, pdf.numPages);
+      if (!nums.length) {
+        pdf.destroy();
+        throw new Error(`${entry.file.name}: ページ指定が不正です（1〜${pdf.numPages}）`);
+      }
+      for (const num of nums) {
+        const page = await pdf.getPage(num);
+        const vp1 = page.getViewport({ scale: 1 });
+        const scale = sizeMode === 'dpi'
+          ? dpi / 72
+          : pxTarget / Math.max(vp1.width, vp1.height);
+        const dpiMeta = sizeMode === 'dpi' ? dpi : Math.max(1, Math.round(72 * scale));
+
+        let canvas = await renderPageToCanvas(page, scale, transparent);
+        applyColorMode(canvas, color);
+        if (doTrim) canvas = trimCanvas(canvas, transparent, Math.max(8, Math.floor(dpiMeta / 25)));
+
+        let blob = await canvasToBlob(canvas, MIME[fmt], fmt === 'png' ? undefined : 0.92);
+        if (fmt === 'png') {
+          const withDpi = pngWithDpi(new Uint8Array(await blob.arrayBuffer()), dpiMeta);
+          blob = new Blob([withDpi], { type: 'image/png' });
+        }
+        const numStr = String(num).padStart(3, '0');
+        items.push({ name: `${stem(entry.file.name)}_p${numStr}_${tag}.${fmt}`, blob });
+      }
+      pdf.destroy();
+    }
+    await deliver(items, `converted_${tag}.zip`);
+  });
+});
+
+// ---------------- タブ2: 画像 → PDF ----------------
+const topdf = createUploader({ prefix: 'topdf', pdfPreview: false, reorder: true });
+
+document.getElementById('topdf-btn').addEventListener('click', () => {
+  if (!topdf.entries.length) return;
+  runTask(document.getElementById('topdf-btn'), topdf.statusEl, async () => {
+    const pageSize = document.getElementById('page-size').value;
+    const pdfDoc = await PDFLib.PDFDocument.create();
+
+    for (const entry of topdf.entries) {
+      const isJpg = /\.jpe?g$/i.test(entry.file.name);
+      // EXIFの回転を反映してキャンバスに描画
+      let bmp;
+      try {
+        bmp = await createImageBitmap(entry.file, { imageOrientation: 'from-image' });
+      } catch {
+        bmp = await createImageBitmap(entry.file);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = bmp.width;
+      canvas.height = bmp.height;
+      canvas.getContext('2d').drawImage(bmp, 0, 0);
+      bmp.close();
+
+      const mime = isJpg ? 'image/jpeg' : 'image/png';
+      const blob = await canvasToBlob(canvas, mime, isJpg ? 0.92 : undefined);
+      const bytes = await blob.arrayBuffer();
+      const image = isJpg ? await pdfDoc.embedJpg(bytes) : await pdfDoc.embedPng(bytes);
+
+      // ブラウザの96dpi基準でポイントに換算
+      const wPt = canvas.width * 72 / 96;
+      const hPt = canvas.height * 72 / 96;
+      if (pageSize === 'a4') {
+        const page = pdfDoc.addPage([A4_W, A4_H]);
+        const margin = 24;
+        const s = Math.min((A4_W - 2 * margin) / wPt, (A4_H - 2 * margin) / hPt);
+        const w = wPt * s, h = hPt * s;
+        page.drawImage(image, { x: (A4_W - w) / 2, y: (A4_H - h) / 2, width: w, height: h });
+      } else {
+        const page = pdfDoc.addPage([wPt, hPt]);
+        page.drawImage(image, { x: 0, y: 0, width: wPt, height: hPt });
+      }
+    }
+
+    const out = await pdfDoc.save();
+    const name = topdf.entries.length === 1 ? stem(topdf.entries[0].file.name) + '.pdf' : 'images.pdf';
+    downloadBlob(new Blob([out], { type: 'application/pdf' }), name);
+  });
+});
+
+// ---------------- タブ3: PDF結合・分割 ----------------
+const ops = createUploader({ prefix: 'ops', pdfPreview: true, reorder: true });
+
+const opsHints = {
+  merge: '結合: ↑↓ボタンで並べた順に1つのPDFへまとめます',
+  extract: 'ページ抽出: 指定ページだけの新しいPDFを作ります（複数ファイルは各ファイルに適用しZIPで返却）',
+  split: '分割: 各ページを個別のPDFにしてZIPでまとめます',
+};
+document.querySelectorAll('input[name=ops_mode]').forEach(r => {
+  r.addEventListener('change', () => {
+    const mode = document.querySelector('input[name=ops_mode]:checked').value;
+    document.getElementById('ops-pages-box').style.display = mode === 'extract' ? 'block' : 'none';
+    document.getElementById('ops-hint').textContent = opsHints[mode];
+  });
+});
+
+async function loadPdfLib(file) {
+  try {
+    return await PDFLib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+  } catch (err) {
+    throw new Error(`${file.name} を開けませんでした（${err.message}）`);
+  }
+}
+
+document.getElementById('ops-btn').addEventListener('click', () => {
+  if (!ops.entries.length) return;
+  runTask(document.getElementById('ops-btn'), ops.statusEl, async () => {
+    const mode = document.querySelector('input[name=ops_mode]:checked').value;
+
+    if (mode === 'merge') {
+      if (ops.entries.length < 2) throw new Error('結合には2つ以上のファイルが必要です');
+      const merged = await PDFLib.PDFDocument.create();
+      for (const entry of ops.entries) {
+        const src = await loadPdfLib(entry.file);
+        const pages = await merged.copyPages(src, src.getPageIndices());
+        pages.forEach(p => merged.addPage(p));
+      }
+      const out = await merged.save();
+      downloadBlob(new Blob([out], { type: 'application/pdf' }), 'merged.pdf');
+      return;
+    }
+
+    if (mode === 'extract') {
+      const spec = document.getElementById('ops-pages').value;
+      if (!spec.trim()) throw new Error('抽出するページを指定してください（例: 1-3,5）');
+      const items = [];
+      for (const entry of ops.entries) {
+        const src = await loadPdfLib(entry.file);
+        const nums = parsePageRange(spec, src.getPageCount());
+        if (!nums.length) throw new Error(`${entry.file.name}: ページ指定が不正です（1〜${src.getPageCount()}）`);
+        const outDoc = await PDFLib.PDFDocument.create();
+        const pages = await outDoc.copyPages(src, nums.map(n => n - 1));
+        pages.forEach(p => outDoc.addPage(p));
+        const out = await outDoc.save();
+        items.push({ name: `${stem(entry.file.name)}_extracted.pdf`, blob: new Blob([out], { type: 'application/pdf' }) });
+      }
+      await deliver(items, 'extracted.zip');
+      return;
+    }
+
+    // split: 1ページずつ分割
+    const items = [];
+    for (const entry of ops.entries) {
+      const src = await loadPdfLib(entry.file);
+      for (let i = 0; i < src.getPageCount(); i++) {
+        const outDoc = await PDFLib.PDFDocument.create();
+        const [page] = await outDoc.copyPages(src, [i]);
+        outDoc.addPage(page);
+        const out = await outDoc.save();
+        const numStr = String(i + 1).padStart(3, '0');
+        items.push({ name: `${stem(entry.file.name)}_p${numStr}.pdf`, blob: new Blob([out], { type: 'application/pdf' }) });
+      }
+    }
+    await deliver(items, 'split.zip');
+  });
+});
+
+// ---------------- タブ4: テキスト抽出 ----------------
+const text = createUploader({ prefix: 'text', pdfPreview: true, reorder: false });
+
+document.getElementById('text-btn').addEventListener('click', () => {
+  if (!text.entries.length) return;
+  runTask(document.getElementById('text-btn'), text.statusEl, async () => {
+    const spec = document.getElementById('text-pages').value;
+    const items = [];
+    for (const entry of text.entries) {
+      const pdf = await loadPdfDoc(entry.file);
+      const nums = parsePageRange(spec, pdf.numPages);
+      if (!nums.length) {
+        pdf.destroy();
+        throw new Error(`${entry.file.name}: ページ指定が不正です（1〜${pdf.numPages}）`);
+      }
+      const parts = [];
+      for (const num of nums) {
+        const page = await pdf.getPage(num);
+        const content = await page.getTextContent();
+        const pageText = content.items
+          .map(item => item.str + (item.hasEOL ? '\n' : ''))
+          .join('')
+          .trim();
+        parts.push(pageText);
+      }
+      pdf.destroy();
+      items.push({
+        name: `${stem(entry.file.name)}.txt`,
+        blob: new Blob([parts.join('\n\n')], { type: 'text/plain;charset=utf-8' }),
+      });
+    }
+    await deliver(items, 'text.zip');
+  });
+});
+</script>
+</body>
+</html>

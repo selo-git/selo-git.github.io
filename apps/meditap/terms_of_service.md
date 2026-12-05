@@ -1,6 +1,8 @@
 ---
 title: Terms of Service
 redirect_from:
+  - /meditap/terms_of_service.html
+  - /meditap/terms_of_service
   - /terms_of_service.html
   - /terms_of_service
 ---

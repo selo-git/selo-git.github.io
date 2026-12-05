@@ -1,6 +1,8 @@
 ---
 title: Privacy Policy
 redirect_from:
+  - /meditap/privacy_policy.html
+  - /meditap/privacy_policy
   - /privacy_policy.html
   - /privacy_policy
 ---

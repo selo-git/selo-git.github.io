@@ -1,5 +1,7 @@
 ---
 title: Video Downloader
+redirect_from:
+  - /video-downloader/
 ---
 
 # Video Downloader
